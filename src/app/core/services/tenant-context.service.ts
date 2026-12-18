@@ -51,6 +51,35 @@ export class TenantContextService {
     localStorage.setItem(CLAVE_MESA_FECHA, String(Date.now()));
   }
 
+  /** sessionId de la mesa activa (POST /public/salon/table/:mesa/session), o '' si no hay. */
+  getTableSession(): string {
+    const clave = this.claveSesion();
+    return clave ? localStorage.getItem(clave) ?? '' : '';
+  }
+
+  setTableSession(tenantId: string, mesa: number, sessionId: string): void {
+    localStorage.setItem(`tableSession:${tenantId}:${mesa}`, sessionId);
+  }
+
+  clearTableSession(): void {
+    const clave = this.claveSesion();
+    if (clave) {
+      localStorage.removeItem(clave);
+    }
+  }
+
+  private claveSesion(): string | null {
+    const tenantId = this.getTenantId();
+    const mesa = this.getTableNumber(undefined);
+    return tenantId && mesa ? `tableSession:${tenantId}:${mesa}` : null;
+  }
+
+  /** Olvida la mesa (por ejemplo, cuando terminó su sesión). */
+  clearTableNumber(): void {
+    localStorage.removeItem(CLAVE_MESA);
+    localStorage.removeItem(CLAVE_MESA_FECHA);
+  }
+
   getTableNumber(profileAddress: unknown): number {
     const fromLocalStorage = Number(localStorage.getItem(CLAVE_MESA));
     if (Number.isFinite(fromLocalStorage) && fromLocalStorage > 0) {

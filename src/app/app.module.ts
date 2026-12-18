@@ -7,7 +7,8 @@ import { AppRoutingModule } from './app-routing.module';
 import { AppComponent } from './app.component';
 import { TabsComponent } from './core/components/tabs/tabs.component';
 import { HeaderComponent } from './core/components/header/header.component';
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClient, withInterceptors, withInterceptorsFromDi } from '@angular/common/http';
+import { sesionMesaInterceptor } from './core/interceptors/sesion-mesa.interceptor';
 
 registerLocaleData(localeEsAr);
 
@@ -24,6 +25,6 @@ registerLocaleData(localeEsAr);
     AppRoutingModule,
     HeaderComponent, // ← HeaderComponent es standalone
   ],
-  providers: [provideHttpClient(withInterceptorsFromDi())]
+  providers: [provideHttpClient(withInterceptorsFromDi(), withInterceptors([sesionMesaInterceptor]))]
 })
 export class AppModule { }

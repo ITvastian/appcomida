@@ -1,0 +1,156 @@
+<section class="ta">
+  <ng-container *ngIf="pedido() as p; else sinPedido">
+    <div class="ta__card rise-in">
+      <span class="ta__eyebrow">Para llevar · #{{ p.orderId }}</span>
+
+      <!-- Sin pago obligatorio el pedido puede estar "pending" o ya "preparing": se espera el estado real. -->
+      <ng-container [ngSwitch]="estado()?.status ?? (p.paymentRequired ? 'awaiting_payment' : 'cargando')">
+
+        <ng-container *ngSwitchCase="'cargando'">
+          <p class="ta__aviso">
+            <span class="ta__spinner" aria-hidden="true"></span>
+            Buscando el estado de tu pedido…
+          </p>
+        </ng-container>
+
+        <!-- Falta pagar -->
+        <ng-container *ngSwitchCase="'awaiting_payment'">
+          <ng-container *ngIf="datosTransferencia() as datos; else mediosDePago">
+            <h1>Transferí</h1>
+            <p class="ta__monto">{{ datos.amount | currency:'ARS':'symbol':'1.0-0':'es-AR' }}</p>
+
+            <dl class="ta__banco">
+              <div *ngIf="datos.transfer.alias">
+                <dt>Alias</dt>
+                <dd>
+                  <span>{{ datos.transfer.alias }}</span>
+                  <button type="button" class="ta__copiar" [class.ta__copiar--ok]="copiado() === 'alias'"
+                    (click)="copiar(datos.transfer.alias, 'alias')">{{ copiado() === 'alias' ? '¡Copiado!' : 'Copiar' }}</button>
+                </dd>
+              </div>
+              <div *ngIf="datos.transfer.cbu">
+                <dt>CBU / CVU</dt>
+                <dd>
+                  <span>{{ datos.transfer.cbu }}</span>
+                  <button type="button" class="ta__copiar" [class.ta__copiar--ok]="copiado() === 'cbu'"
+                    (click)="copiar(datos.transfer.cbu, 'cbu')">{{ copiado() === 'cbu' ? '¡Copiado!' : 'Copiar' }}</button>
+                </dd>
+              </div>
+              <div *ngIf="datos.transfer.holderName"><dt>Titular</dt><dd><span>{{ datos.transfer.holderName }}</span></dd></div>
+              <div *ngIf="datos.transfer.cuit"><dt>CUIT</dt><dd><span>{{ formatearCuit(datos.transfer.cuit) }}</span></dd></div>
+              <div *ngIf="datos.transfer.bankName"><dt>Banco</dt><dd><span>{{ datos.transfer.bankName }}</span></dd></div>
+            </dl>
+            <p class="ta__nota" *ngIf="datos.transfer.instructions">{{ datos.transfer.instructions }}</p>
+
+            <p class="ta__aviso">
+              <span class="ta__spinner" aria-hidden="true"></span>
+              Esperando que el local confirme tu transferencia…
+            </p>
+            <button class="btn btn--ghost" type="button" (click)="volverAMediosDePago()">Elegir otro medio de pago</button>
+          </ng-container>
+
+          <ng-template #mediosDePago>
+            <h1>Pagá tu pedido</h1>
+            <p class="ta__texto">El local prepara tu pedido cuando recibe el pago.</p>
+            <p class="ta__monto">{{ p.total | currency:'ARS':'symbol':'1.0-0':'es-AR' }}</p>
+
+            <p class="ta__aviso" *ngIf="medioEnEspera() === 'mercadopago'">
+              <span class="ta__spinner" aria-hidden="true"></span>
+              Confirmando tu pago…
+            </p>
+
+            <div class="ta__acciones">
+              <button class="btn btn--primary" type="button" *ngIf="mercadoPagoDisponible()"
+                [disabled]="procesandoPago() || iniciandoTransferencia() || vencido()" (click)="pagarConMercadoPago()">
+                {{ procesandoPago() ? 'Conectando con Mercado Pago…' : 'Pagar con Mercado Pago' }}
+              </button>
+              <button class="btn btn--ghost" type="button" *ngIf="transferenciaDisponible()"
+                [disabled]="procesandoPago() || iniciandoTransferencia() || vencido()" (click)="pagarPorTransferencia()">
+                {{ iniciandoTransferencia() ? 'Buscando los datos…' : 'Pagar por transferencia' }}
+              </button>
+              <p class="ta__nota" *ngIf="!hayPagoOnline()">Acercate a la caja del local para pagar tu pedido.</p>
+            </div>
+          </ng-template>
+
+          <p class="ta__plazo" *ngIf="restante() as r" [class.ta__plazo--vencido]="vencido()">
+            {{ vencido() ? 'Se venció el plazo para pagar.' : 'Si no se paga en ' + r + ', el pedido se cancela solo.' }}
+          </p>
+        </ng-container>
+
+        <!-- Pagado, en preparación -->
+        <ng-container *ngSwitchCase="'preparing'">
+          <div class="ta__estado">
+            <span class="ta__icono" aria-hidden="true">👨‍🍳</span>
+            <h1>¡Pago recibido!</h1>
+            <p class="ta__texto">Estamos preparando tu pedido. Te avisamos acá cuando lo entreguen.</p>
+          </div>
+        </ng-container>
+
+        <!-- Sin pago obligatorio: se paga al retirar -->
+        <ng-container *ngSwitchCase="'pending'">
+          <div class="ta__estado">
+            <span class="ta__icono" aria-hidden="true">🥡</span>
+            <h1>Pedido enviado</h1>
+            <p class="ta__texto">Lo pagás cuando lo retirás en el local.</p>
+            <p class="ta__monto">{{ p.total | currency:'ARS':'symbol':'1.0-0':'es-AR' }}</p>
+          </div>
+        </ng-container>
+
+        <ng-container *ngSwitchCase="'delivered'">
+          <div class="ta__estado">
+            <span class="ta__icono" aria-hidden="true">🎉</span>
+            <h1>¡Tu pedido está listo!</h1>
+            <p class="ta__texto">Ya podés acercarte al local a retirarlo.</p>
+            <button class="btn btn--primary" type="button" (click)="terminar()">Listo</button>
+          </div>
+        </ng-container>
+
+        <ng-container *ngSwitchCase="'cancelled'">
+          <div class="ta__estado">
+            <span class="ta__icono" aria-hidden="true">⏰</span>
+            <h1>Pedido cancelado</h1>
+            <p class="ta__texto">
+              {{ estado()?.cancelReason === 'payment_timeout'
+                ? 'No se pagó dentro del plazo, así que el local lo canceló. Podés hacer el pedido de nuevo.'
+                : 'El local canceló tu pedido.' }}
+            </p>
+            <button class="btn btn--primary" type="button" (click)="terminar()">Volver al menú</button>
+          </div>
+        </ng-container>
+      </ng-container>
+    </div>
+
+    <!-- Lo que se pidió -->
+    <div class="ta__card ta__detalle rise-in" *ngIf="p.items?.length">
+      <h2>Tu pedido</h2>
+      <ul>
+        <li *ngFor="let item of p.items">
+          <div class="ta__fila">
+            <span>{{ item.quantity }}× {{ item.name }}</span>
+            <strong>{{ totalItem(item) | currency:'ARS':'symbol':'1.0-0':'es-AR' }}</strong>
+          </div>
+          <small *ngFor="let extra of item.extras">+ {{ extra.name }}</small>
+        </li>
+      </ul>
+      <div class="ta__fila ta__fila--total">
+        <span>Total</span>
+        <strong>{{ p.total | currency:'ARS':'symbol':'1.0-0':'es-AR' }}</strong>
+      </div>
+    </div>
+  </ng-container>
+
+  <ng-template #sinPedido>
+    <div class="ta__card ta__estado rise-in">
+      <span class="ta__icono" aria-hidden="true">🛍️</span>
+      <h1>No tenés un pedido para llevar</h1>
+      <a class="btn btn--primary" routerLink="/home">Ver el menú</a>
+    </div>
+  </ng-template>
+</section>
+
+<div class="popup-backdrop" *ngIf="mensaje()" (click)="mensaje.set('')" aria-hidden="true">
+  <div class="popup" role="dialog" aria-modal="true" aria-label="Mensaje" (click)="$event.stopPropagation()">
+    <p>{{ mensaje() }}</p>
+    <button class="btn btn--primary" type="button" (click)="mensaje.set('')">Entendido</button>
+  </div>
+</div>

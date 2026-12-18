@@ -5,10 +5,10 @@ import { ApiConfigService } from './api-config.service';
 
 // Se cobra la cuenta completa de la mesa (todos los pedidos pendientes): el backend calcula
 // el monto y genera el paymentId. Si se mandan orderId/amount/paymentId, se ignoran.
-export interface CuentaMesaPayload {
-  tenantId: string;
-  tableNumber: number;
-}
+// Take Away: en lugar de la mesa se manda el orderId del pedido para llevar.
+export type CuentaMesaPayload =
+  | { tenantId: string; tableNumber: number }
+  | { tenantId: string; orderId: string };
 
 export interface CuentaMesaResponse {
   success: boolean;

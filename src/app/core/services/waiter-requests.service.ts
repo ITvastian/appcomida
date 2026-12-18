@@ -4,6 +4,7 @@ import { Observable, tap } from 'rxjs';
 import { ApiConfigService } from './api-config.service';
 import { EstadoLlamado, RealtimeService } from './realtime.service';
 import { TenantContextService } from './tenant-context.service';
+import { SesionMesaService } from './sesion-mesa.service';
 
 export interface WaiterRequestPayload {
   tenantId: string;
@@ -71,6 +72,11 @@ export class WaiterRequestsService {
       });
     });
     this.realtime.resync$.subscribe(() => this.refrescar());
+    // Terminó la sesión de la mesa: los llamados eran de la gente anterior.
+    inject(SesionMesaService).terminada$.subscribe(() => {
+      this.mozo.set(null);
+      this.cuenta.set(null);
+    });
   }
 
   create(payload: WaiterRequestPayload): Observable<CrearLlamadoResponse> {

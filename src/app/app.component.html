@@ -5,3 +5,13 @@
   </main>
   <app-tabs *ngIf="mostrarTabs" />
 </div>
+
+<!-- La sesión de la mesa terminó (se cobró o se liberó): hay que volver a escanear el QR. -->
+<div class="sesion-fin" *ngIf="sesionMesa.terminada()" role="alertdialog" aria-modal="true" aria-labelledby="sesion-fin-titulo">
+  <div class="sesion-fin__card">
+    <span class="sesion-fin__icono" aria-hidden="true">📷</span>
+    <h2 id="sesion-fin-titulo">Tu mesa se cerró</h2>
+    <p>La cuenta de esta mesa ya se cobró o la mesa se liberó. Para pedir de nuevo, escaneá el código QR de tu mesa.</p>
+    <button class="btn btn--primary" type="button" (click)="cerrarAvisoSesion()">Entendido</button>
+  </div>
+</div>

@@ -223,3 +223,23 @@ h1.sin-titulo {
     opacity: 0;
   }
 }
+
+// El texto del título es un botón: se ve igual que antes.
+.header__titulo {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-shadow: inherit;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
+}

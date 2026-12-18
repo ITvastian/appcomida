@@ -24,3 +24,42 @@ app-header {
 #container.con-tabs main {
   padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 8px);
 }
+
+.sesion-fin {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(20, 16, 14, 0.45);
+  backdrop-filter: blur(4px);
+}
+
+.sesion-fin__card {
+  width: min(92vw, 380px);
+  padding: 24px 20px 20px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: 0 30px 60px rgba(20, 16, 14, 0.3);
+  text-align: center;
+  animation: dialog-pop 380ms var(--ease-spring) both;
+
+  h2 {
+    margin: 8px 0;
+    font-size: 1.3rem;
+  }
+
+  p {
+    margin: 0 0 18px;
+    color: var(--ink-3);
+  }
+
+  .btn {
+    width: 100%;
+  }
+}
+
+.sesion-fin__icono {
+  font-size: 2.6rem;
+}

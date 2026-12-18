@@ -232,3 +232,10 @@
   25% { transform: translateX(-6px); }
   75% { transform: translateX(6px); }
 }
+
+.field__ayuda {
+  display: block;
+  margin-top: 6px;
+  color: var(--ink-3);
+  font-size: 0.78rem;
+}

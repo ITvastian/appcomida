@@ -404,3 +404,19 @@
     transform: scale(1.12);
   }
 }
+
+.takeaway-link {
+  display: block;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: #fff6db;
+  color: #8a6100;
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.cliente__falta {
+  color: var(--danger) !important;
+  font-weight: 700;
+}

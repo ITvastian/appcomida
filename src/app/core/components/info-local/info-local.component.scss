@@ -1,0 +1,118 @@
+.info {
+  width: min(92vw, 400px);
+  max-height: 88vh;
+  // Centrado en la pantalla (el reset global le saca el margin: auto del navegador).
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 30px 60px rgba(20, 16, 14, 0.3);
+
+  &[open] {
+    animation: dialog-pop 380ms var(--ease-spring) both;
+  }
+
+  &::backdrop {
+    background: rgba(20, 16, 14, 0.45);
+    backdrop-filter: blur(4px);
+  }
+}
+
+.info__card {
+  position: relative;
+  padding: 24px 20px 20px;
+
+  h2 {
+    margin: 0 32px 4px 0;
+    font-size: 1.4rem;
+  }
+}
+
+.info__cerrar {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.info__descripcion {
+  margin: 0 0 16px;
+  color: var(--ink-3);
+  font-size: 0.92rem;
+}
+
+.info__acciones {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 18px;
+
+  .btn {
+    width: 100%;
+  }
+}
+
+.info__whatsapp {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--r-pill);
+  background: #25d366;
+  color: #fff;
+  font-weight: 800;
+  text-decoration: none;
+
+  svg {
+    width: 22px;
+    height: 22px;
+    fill: currentColor;
+  }
+}
+
+.info__datos {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+
+  > div {
+    padding: 10px 12px;
+    border-radius: var(--r-sm);
+    background: var(--bg);
+  }
+
+  dt {
+    color: var(--ink-3);
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+
+  dd {
+    margin: 2px 0 0;
+    font-weight: 600;
+    font-size: 0.92rem;
+  }
+
+  a {
+    color: inherit;
+  }
+}
+
+.info__horarios {
+  display: grid;
+  gap: 2px;
+
+  strong {
+    font-weight: 700;
+  }
+}

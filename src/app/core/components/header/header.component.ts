@@ -7,6 +7,7 @@ import { CommonModule, Location } from '@angular/common';
 import { NavigationEnd, Router, RouterModule } from '@angular/router';
 import { TenantContextService } from 'src/app/core/services/tenant-context.service';
 import { PedidoActivoService } from 'src/app/core/services/pedido-activo.service';
+import { InfoLocalComponent } from '../info-local/info-local.component';
 import { Subject } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import { takeUntil } from 'rxjs/operators';
@@ -16,7 +17,7 @@ import { takeUntil } from 'rxjs/operators';
   templateUrl: './header.component.html',
   styleUrls: ['./header.component.scss'],
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [CommonModule, RouterModule, InfoLocalComponent],
 })
 export class HeaderComponent implements OnInit, OnDestroy {
   headerService = inject(HeaderService);

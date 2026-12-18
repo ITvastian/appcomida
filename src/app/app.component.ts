@@ -2,6 +2,7 @@ import { Component, ElementRef, ViewChild, inject } from '@angular/core';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { routeAnimations } from './route-animations';
+import { SesionMesaService } from './core/services/sesion-mesa.service';
 
 @Component({
   selector: 'app-root',
@@ -12,6 +13,7 @@ import { routeAnimations } from './route-animations';
 export class AppComponent {
   title = 'Dyno';
   private readonly router = inject(Router);
+  readonly sesionMesa = inject(SesionMesaService);
 
   @ViewChild('main') private main?: ElementRef<HTMLElement>;
 
@@ -20,6 +22,11 @@ export class AppComponent {
     this.router.events
       .pipe(filter((event) => event instanceof NavigationEnd))
       .subscribe(() => this.main?.nativeElement.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }));
+  }
+
+  cerrarAvisoSesion(): void {
+    this.sesionMesa.descartarAviso();
+    this.router.navigate(['/entrada']);
   }
 
   private get currentPath(): string {

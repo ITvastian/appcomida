@@ -7,7 +7,8 @@ import { TenantContextService } from './tenant-context.service';
 export type MenuCollection = 'productos' | 'categorias';
 
 export type RealtimeEvent =
-  | { type: 'connection_established'; tenantId: string }
+  // tableSessionInvalid: se mandó una sesión de mesa que ya no vale (no llegan avisos de la mesa).
+  | { type: 'connection_established'; tenantId: string; tableSessionInvalid?: boolean }
   | { type: 'menu_updated'; collections: MenuCollection[]; tenantId: string; timestamp?: string }
   | { type: 'banner_updated'; banners: unknown; slot?: number; tenantId: string; timestamp?: string }
   | { type: 'title_background_updated'; imageUrl: string; tenantId: string; timestamp?: string }
@@ -110,9 +111,11 @@ export class RealtimeService implements OnDestroy {
       return;
     }
 
-    // Con la mesa, el backend además envía table_order_updated de esa mesa.
-    const mesa = this.tenantContext.getTableNumber(undefined);
-    const destino = mesa > 0 ? `${tenantId}#${mesa}` : tenantId;
+    // Con la mesa y su sesión, el backend además envía los avisos de esa mesa. Sin sesión
+    // (todavía no se pidió, o terminó) se conecta solo al local.
+    const sesion = this.tenantContext.getTableSession();
+    const mesa = sesion ? this.tenantContext.getTableNumber(undefined) : 0;
+    const destino = mesa > 0 ? `${tenantId}#${mesa}#${sesion}` : tenantId;
 
     const activo =
       this.socket &&
@@ -133,7 +136,7 @@ export class RealtimeService implements OnDestroy {
     this.tenantConectado = destino;
     const url =
       `${this.apiConfig.ws()}/ws/public?tenantId=${encodeURIComponent(tenantId)}` +
-      (mesa > 0 ? `&table=${mesa}` : '');
+      (mesa > 0 ? `&table=${mesa}&session=${encodeURIComponent(sesion)}` : '');
 
     // Fuera de la zona para no disparar change detection por cada frame del socket.
     this.zone.runOutsideAngular(() => {

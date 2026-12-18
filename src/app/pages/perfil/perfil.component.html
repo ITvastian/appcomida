@@ -45,6 +45,30 @@
       <input type="checkbox" id="takeAway" name="takeAway" [(ngModel)]="perfil.takeAway" />
       <span class="perfil-switch__track" aria-hidden="true"></span>
     </label>
+
+    <div class="perfil-card" style="--i: 3" *ngIf="perfil.takeAway">
+      <div class="field" [class.field--error]="(telefono.invalid && telefono.touched) || errorTelefonoServidor">
+        <label for="telefono">Teléfono</label>
+        <div class="field__control">
+          <svg class="field__icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />
+          </svg>
+          <input type="tel" id="telefono" name="telefono" placeholder="Ej: +54 9 11 5555-1234" autocomplete="tel"
+            inputmode="tel" [(ngModel)]="perfil.telefono" #telefono="ngModel" required [pattern]="patronTelefono"
+            (ngModelChange)="errorTelefonoServidor = ''"
+            [attr.aria-invalid]="(telefono.invalid && telefono.touched) || !!errorTelefonoServidor" />
+        </div>
+        <p class="field__error" *ngIf="errorTelefonoServidor; else errorLocal">{{ errorTelefonoServidor }}</p>
+        <ng-template #errorLocal>
+          <p class="field__error" *ngIf="telefono.invalid && telefono.touched">
+            {{ telefono.errors?.['required'] ? 'Ingresá tu teléfono para el pedido para llevar' : 'El teléfono no es válido (6 a 15 dígitos).' }}
+          </p>
+        </ng-template>
+        <small class="field__ayuda" *ngIf="!(telefono.invalid && telefono.touched) && !errorTelefonoServidor">
+          El local te avisa por acá cuando tu pedido está listo.
+        </small>
+      </div>
+    </div>
   </form>
 
   <div class="pedido-footer">

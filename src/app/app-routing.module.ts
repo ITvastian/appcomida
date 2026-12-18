@@ -7,6 +7,7 @@ import { PerfilComponent } from './pages/perfil/perfil.component';
 import { RubroComponent } from './pages/rubro/rubro.component';
 import { HomeComponent } from './pages/home/home.component';
 import { EntradaComponent } from './pages/entrada/entrada.component';
+import { TakeAwayComponent } from './pages/take-away/take-away.component';
 
 // `orden` define la dirección de la transición: ir a un valor mayor desliza hacia la izquierda.
 const routes: Routes = [
@@ -17,6 +18,7 @@ const routes: Routes = [
   { path: 'buscar', component: BuscarComponent, data: { orden: 2 } },
   { path: 'carrito', component: CarritoComponent, data: { orden: 3 } },
   { path: 'perfil', component: PerfilComponent, data: { orden: 4 } },
+  { path: 'takeaway', component: TakeAwayComponent, data: { orden: 3.5 } },
   { path: '', redirectTo: '/entrada', pathMatch: 'full' },
 ];
 

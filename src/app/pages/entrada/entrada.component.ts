@@ -1,7 +1,10 @@
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, computed, effect, inject, OnDestroy, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { TakeAwayService } from 'src/app/core/services/take-away.service';
+import { InfoLocalService, WifiLocal } from 'src/app/core/services/info-local.service';
+import { SesionMesaService } from 'src/app/core/services/sesion-mesa.service';
 import { finalize } from 'rxjs';
 import { AvatarService } from 'src/app/core/services/avatar.service';
 import { PerfilService } from 'src/app/core/services/perfil.service';
@@ -34,6 +37,12 @@ export class EntradaComponent implements OnDestroy {
   private readonly realtimeService = inject(RealtimeService);
   private readonly pedidoActivoService = inject(PedidoActivoService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
+  private readonly takeAwayService = inject(TakeAwayService);
+  private readonly infoLocalService = inject(InfoLocalService);
+  private readonly sesionMesa = inject(SesionMesaService);
+  // WiFi del local (GET /public/store-info); se muestra abajo de todo.
+  wifi = signal<WifiLocal | null>(null);
   solicitandoMozo = signal(false);
   solicitandoCuenta = signal(false);
   procesandoPago = signal(false);
@@ -46,7 +55,7 @@ export class EntradaComponent implements OnDestroy {
 
   iniciandoTransferencia = signal(false);
   datosTransferencia = signal<TransferenciaResponse | null>(null);
-  copiado = signal<'alias' | 'cbu' | null>(null);
+  copiado = signal<'alias' | 'cbu' | 'wifi' | null>(null);
   private copiadoTimer?: ReturnType<typeof setTimeout>;
 
   readonly pedidoActivo = this.pedidoActivoService.pedido;
@@ -87,10 +96,15 @@ export class EntradaComponent implements OnDestroy {
   private introTimer?: ReturnType<typeof setTimeout>;
 
   ngOnInit(): void {
-    this.hidratarContextoDesdeQr();
+    const mesaDelQr = this.hidratarContextoDesdeQr();
     // Con el tenant del QR ya guardado, (re)abre el canal en tiempo real del local.
     this.realtimeService.conectar();
-    this.procesarRegresoDeMercadoPago();
+    if (mesaDelQr) {
+      // Antes de traer la cuenta y los llamados hay que tener la sesión de la mesa.
+      this.iniciarSesionMesa(mesaDelQr);
+    } else {
+      this.procesarRegresoDeMercadoPago();
+    }
     this.actualizarDisponibilidadMesa();
     // Desde la tarjeta "Pedido en curso": abrir directamente la cuenta.
     if (this.route.snapshot.queryParamMap.get('pagar') === '1') {
@@ -99,7 +113,13 @@ export class EntradaComponent implements OnDestroy {
     }
     this.cargarAvatarActual();
     this.cargarMetodosDePago();
-    this.waiterRequestsService.refrescar();
+    this.infoLocalService
+      .getInfo(this.tenantContextService.getTenantId())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((info) => this.wifi.set(info?.wifi?.ssid ? info.wifi : null));
+    if (!mesaDelQr) {
+      this.waiterRequestsService.refrescar();
+    }
 
     this.realtimeService
       .on('avatar_updated')
@@ -337,7 +357,7 @@ export class EntradaComponent implements OnDestroy {
       });
   }
 
-  async copiar(valor: string | undefined, campo: 'alias' | 'cbu'): Promise<void> {
+  async copiar(valor: string | undefined, campo: 'alias' | 'cbu' | 'wifi'): Promise<void> {
     if (!valor) {
       return;
     }
@@ -394,6 +414,12 @@ export class EntradaComponent implements OnDestroy {
       return;
     }
 
+    // Pago de un pedido para llevar: se sigue en su propia pantalla.
+    if (this.takeAwayService.pedido()?.paymentRequired) {
+      this.router.navigate(['/takeaway'], { queryParams: this.route.snapshot.queryParams, replaceUrl: true });
+      return;
+    }
+
     const estado = (params.get('collection_status') || params.get('status') || '').toLowerCase();
     if (estado === 'approved' || estado === 'pending' || estado === 'in_process') {
       this.pedidoActivoService.esperarConfirmacionDePago();
@@ -405,7 +431,32 @@ export class EntradaComponent implements OnDestroy {
     this.mostrarModal('El pago no se completó. Podés intentar de nuevo desde "Medios de pago".');
   }
 
-  private hidratarContextoDesdeQr(): void {
+  /** Crea la sesión de la mesa (o se une a la abierta) y recién ahí trae la cuenta y los llamados. */
+  private iniciarSesionMesa(mesa: number): void {
+    const tenantId = this.tenantContextService.getTenantId();
+    if (!tenantId) {
+      return;
+    }
+    this.sesionMesa.iniciar(tenantId, mesa).subscribe({
+      next: () => {
+        this.procesarRegresoDeMercadoPago();
+        this.waiterRequestsService.refrescar();
+      },
+      error: (error) => {
+        console.error('No se pudo abrir la sesión de la mesa:', error);
+        if (error?.status === 404) {
+          this.tenantContextService.clearTableNumber();
+          this.actualizarDisponibilidadMesa();
+          this.mostrarModal(`La mesa ${mesa} no existe en este local. Revisá el código QR o pedile ayuda al mozo.`);
+          return;
+        }
+        this.mostrarModal('No pudimos conectarnos con tu mesa. Volvé a escanear el código QR.');
+      },
+    });
+  }
+
+  /** Guarda el local y la mesa del QR. Devuelve la mesa si el QR traía una. */
+  private hidratarContextoDesdeQr(): number {
     const queryParams = this.route.snapshot.queryParamMap;
 
     const tenantId = queryParams.get('tenantId')?.trim();
@@ -421,7 +472,9 @@ export class EntradaComponent implements OnDestroy {
     const tableNumber = Number(tableParam);
     if (tableParam && Number.isFinite(tableNumber) && tableNumber > 0) {
       this.tenantContextService.setTableNumber(tableNumber);
+      return tableNumber;
     }
+    return 0;
   }
 
   private cargarAvatarActual(): void {

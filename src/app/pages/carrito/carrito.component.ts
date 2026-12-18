@@ -25,6 +25,9 @@ import { RealtimeService } from 'src/app/core/services/realtime.service';
 import { PedidoActivoService } from 'src/app/core/services/pedido-activo.service';
 import { PedidoActivoComponent } from 'src/app/core/components/pedido-activo/pedido-activo.component';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { TakeAwayService } from 'src/app/core/services/take-away.service';
+import { SesionMesaService } from 'src/app/core/services/sesion-mesa.service';
+import { telefonoValido } from 'src/app/pages/perfil/perfil.component';
 
 @Component({
   selector: 'app-carrito',
@@ -43,6 +46,11 @@ export class CarritoComponent implements OnDestroy {
   router = inject(Router);
   realtimeService = inject(RealtimeService);
   pedidoActivoService = inject(PedidoActivoService);
+  takeAwayService = inject(TakeAwayService);
+  sesionMesa = inject(SesionMesaService);
+  // Configuración del local para Take Away (GET /public/order-settings).
+  pagoObligatorioTakeAway = signal(false);
+  minutosParaPagar = signal(30);
   private destroyRef = inject(DestroyRef);
 
   productosCarrito: WritableSignal<
@@ -91,6 +99,9 @@ export class CarritoComponent implements OnDestroy {
 
   ngOnInit(): void {
     this.headerService.titulo.set('Carrito');
+    this.cargarConfiguracionTakeAway();
+    // Estado al día del Take Away guardado, para saber si sigue activo.
+    this.takeAwayService.refrescar();
     this.pedidoActivoService.refrescar();
     this.cargandoCarrito.set(true);
     this.buscarInfo().finally(() => {
@@ -144,6 +155,24 @@ export class CarritoComponent implements OnDestroy {
           : `Estos productos ya no están disponibles y los sacamos de tu pedido: ${eliminados.join(', ')}.`
       );
     }
+  }
+
+  private cargarConfiguracionTakeAway(): void {
+    const tenantId = this.tenantContextService.getTenantId();
+    if (!tenantId) {
+      return;
+    }
+    this.takeAwayService.getSettings(tenantId).subscribe((config) => {
+      this.pagoObligatorioTakeAway.set(config?.takeAway?.paymentRequired === true);
+      const minutos = Number(config?.takeAway?.paymentTimeoutMinutes);
+      if (Number.isFinite(minutos) && minutos > 0) {
+        this.minutosParaPagar.set(minutos);
+      }
+    });
+  }
+
+  esTakeAway(): boolean {
+    return this.perfilService.perfil()?.takeAway ?? false;
   }
 
   ngOnDestroy(): void {
@@ -390,6 +419,7 @@ export class CarritoComponent implements OnDestroy {
       tableNumber,
       customerName: this.perfilService.perfil()?.nombre || 'Cliente',
       takeAway,
+      ...(takeAway ? { customerPhone: (this.perfilService.perfil()?.telefono ?? '').trim() } : {}),
       items: items
     };
 
@@ -402,11 +432,37 @@ export class CarritoComponent implements OnDestroy {
         })
       );
       console.log('Orden enviada exitosamente al servidor:', response);
-      this.pedidoActivoService.refrescar();
+      if (takeAway) {
+        this.guardarPedidoTakeAway(tenantId, response, items);
+      } else {
+        this.pedidoActivoService.refrescar();
+      }
       return true;
     } catch (err) {
       console.error('Error al enviar la orden:', err);
       const mensajeBackend = (err as any)?.error?.message ?? (err as any)?.error?.error;
+      // El back rechaza el pedido porque ya hay un Take Away activo (quizás hecho desde otro
+      // celular): se guarda ese pedido para poder seguirlo y se muestra el aviso.
+      const cuerpo = (err as any)?.error;
+      if ((err as any)?.status === 409 && cuerpo?.code === 'TAKEAWAY_ACTIVE') {
+        if (cuerpo.orderId) {
+          this.guardarPedidoTakeAway(tenantId, cuerpo);
+          this.takeAwayService.refrescar();
+        }
+        this.abrirDialogoAviso(
+          'Ya tenés un pedido para llevar',
+          typeof mensajeBackend === 'string' && mensajeBackend.trim()
+            ? mensajeBackend
+            : 'Podés hacer otro pedido cuando retires el que está en curso o si se cancela.'
+        );
+        return false;
+      }
+      // Teléfono rechazado: se muestra el mensaje junto al campo, en el perfil.
+      if (takeAway && (err as any)?.status === 400 && typeof mensajeBackend === 'string' && /tel[eé]fono/i.test(mensajeBackend)) {
+        this.dialog?.nativeElement?.close();
+        this.router.navigate(['/perfil'], { queryParams: { errorTelefono: mensajeBackend } });
+        return false;
+      }
       this.abrirDialogoError(
         typeof mensajeBackend === 'string' && mensajeBackend.trim()
           ? mensajeBackend
@@ -414,6 +470,28 @@ export class CarritoComponent implements OnDestroy {
       );
       return false;
     }
+  }
+
+  // Se guarda para seguirlo (y pagarlo si el local lo exige) desde /takeaway.
+  private guardarPedidoTakeAway(tenantId: string, response: any, items?: any[]): void {
+    const orderId = String(response?.orderId ?? '').trim();
+    if (!orderId) {
+      return;
+    }
+    const total = Number(response?.total);
+    this.takeAwayService.guardar({
+      orderId,
+      tenantId,
+      total: Number.isFinite(total) ? total : this.total,
+      paymentRequired: response?.paymentRequired === true,
+      paymentDeadline: typeof response?.paymentDeadline === 'string' ? response.paymentDeadline : null,
+      items: (Array.isArray(items) ? items : Array.isArray(response?.items) ? response.items : []).map((item: any) => ({
+        name: String(item?.name ?? ''),
+        quantity: Number(item?.quantity) || 0,
+        price: Number(item?.price) || 0,
+        extras: (item?.extras ?? []).map((e: any) => ({ name: String(e?.name ?? ''), price: Number(e?.price) || 0 })),
+      })),
+    });
   }
 
   stars: any[] = new Array(5);
@@ -474,7 +552,22 @@ export class CarritoComponent implements OnDestroy {
       return;
     }
 
+    // Un Take Away activo bloquea cualquier otro pedido (para llevar o de mesa).
+    if (this.takeAwayService.activo()) {
+      this.takeAwayService.refrescar();
+      this.abrirDialogoAviso(
+        'Ya tenés un pedido para llevar',
+        'Podés hacer otro pedido cuando retires el que está en curso o si se cancela.'
+      );
+      return;
+    }
+
     const takeAway = this.perfilService.perfil()?.takeAway ?? false;
+    // Perfil guardado antes de pedir el teléfono: hay que completarlo.
+    if (takeAway && !telefonoValido(this.perfilService.perfil()?.telefono)) {
+      this.animarPerfilIncompleto();
+      return;
+    }
     const tableNumber = this.tenantContextService.getTableNumber(undefined);
     if (!takeAway && !tableNumber) {
       this.abrirDialogoMesa('No encontramos el número de mesa de ingreso. Volve a entrar desde el QR de la mesa.');
@@ -541,13 +634,24 @@ export class CarritoComponent implements OnDestroy {
       return;
     }
 
+    const tenantId = this.tenantContextService.getTenantId();
     this.tenantContextService.setTableNumber(mesa);
-    // Nueva mesa: reabrir el canal con table= y traer su pedido abierto.
-    this.realtimeService.conectar();
-    this.pedidoActivoService.refrescar();
-    this.errorNumeroMesa = '';
-    this.tableDialog.nativeElement.close();
-    this.abrirConfirmacionPedido();
+    // Nueva mesa: primero su sesión; con ella se reabre el canal y se trae su pedido abierto.
+    this.sesionMesa.iniciar(tenantId, mesa).subscribe({
+      next: () => {
+        this.pedidoActivoService.refrescar();
+        this.errorNumeroMesa = '';
+        this.tableDialog.nativeElement.close();
+        this.abrirConfirmacionPedido();
+      },
+      error: (error) => {
+        this.tenantContextService.clearTableNumber();
+        this.errorNumeroMesa =
+          error?.status === 404
+            ? `La mesa ${mesa} no existe en este local.`
+            : 'No pudimos conectarnos con la mesa. Intentá de nuevo.';
+      },
+    });
   }
 
   /** Paso 1: envía el pedido. Si sale bien, vacía el carrito y ofrece calificar (paso 2). */
@@ -564,6 +668,12 @@ export class CarritoComponent implements OnDestroy {
         return;
       }
       this.CartService.vaciar();
+      // Pago obligatorio: directo a pagar, sin pasar por la calificación.
+      if (this.esTakeAway() && this.takeAwayService.pedido()?.paymentRequired) {
+        this.dialog.nativeElement.close();
+        this.router.navigate(['/takeaway']);
+        return;
+      }
       this.suggestionText = '';
       this.rating = 0;
       this.paso = 2;
@@ -591,6 +701,10 @@ export class CarritoComponent implements OnDestroy {
   alCerrarDialogo() {
     if (this.paso === 2) {
       this.paso = 1;
+      if (this.esTakeAway() && this.takeAwayService.pedido()) {
+        this.router.navigate(['/takeaway']);
+        return;
+      }
       this.actualizarCarrito();
     }
   }

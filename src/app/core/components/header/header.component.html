@@ -8,8 +8,10 @@
     </svg>
   </button>
 
+  <!-- Tocar el título abre los datos del local (teléfono, WhatsApp…). -->
   <h1 [ngClass]="[claseAplicada(), !tituloVisible() ? 'sin-titulo' : '']" (animationend)="mostrarTituloNuevo($event)">
-    {{ tituloVisible() }}
+    <button type="button" class="header__titulo" (click)="infoLocal.abrir()" [disabled]="!tituloVisible()"
+      aria-haspopup="dialog">{{ tituloVisible() }}</button>
   </h1>
 
   <!-- Mesa actual; con pedido en curso lleva a "Tu pedido". -->
@@ -20,3 +22,5 @@
     Mesa {{ mesa }}
   </a>
 </header>
+
+<app-info-local #infoLocal></app-info-local>

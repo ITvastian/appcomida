@@ -13,6 +13,9 @@
     </header>
 
     <app-pedido-activo></app-pedido-activo>
+    <a class="takeaway-link" routerLink="/takeaway" *ngIf="takeAwayService.pedido()">
+      🥡 Tenés un pedido para llevar en curso · <strong>Ver estado</strong>
+    </a>
 
     <div class="items stagger">
       <article *ngFor="let item of productosCarrito(); let i = index" class="item" [style.--i]="i">
@@ -58,6 +61,8 @@
             <div class="cliente__body">
               <strong>{{ perfil.nombre }}</strong>
               <span>{{ perfil.takeAway ? '🥡 Para llevar' : '🍽️ En mesa' }}</span>
+              <small *ngIf="perfil.takeAway && perfil.telefono">📞 {{ perfil.telefono }}</small>
+              <small *ngIf="perfil.takeAway && !perfil.telefono" class="cliente__falta">📞 Falta tu teléfono</small>
               <small *ngIf="perfil.detalleEntrega">📝 {{ perfil.detalleEntrega }}</small>
             </div>
           </ng-container>
@@ -98,6 +103,9 @@
 <ng-template #sinCarrito>
   <div class="carrito">
     <app-pedido-activo></app-pedido-activo>
+    <a class="takeaway-link" routerLink="/takeaway" *ngIf="takeAwayService.pedido()">
+      🥡 Tenés un pedido para llevar en curso · <strong>Ver estado</strong>
+    </a>
 
     <div class="vacio rise-in">
       <div class="vacio__icono" aria-hidden="true">🛍️</div>
@@ -119,12 +127,17 @@
   <section *ngIf="paso === 1">
     <div class="app-dialog__icono">🛍️</div>
     <h2 class="app-dialog__titulo">¿Confirmás el pedido?</h2>
-    <p class="app-dialog__texto">Lo enviamos a la cocina.</p>
+    <p class="app-dialog__texto" *ngIf="esTakeAway() && pagoObligatorioTakeAway(); else textoCocina">
+      Este local pide pagar desde la app. Vas a tener {{ minutosParaPagar() }} minutos para pagar; si no, el pedido se cancela solo.
+    </p>
+    <ng-template #textoCocina>
+      <p class="app-dialog__texto">{{ esTakeAway() ? 'Lo enviamos a la cocina y lo pagás al retirar.' : 'Lo enviamos a la cocina.' }}</p>
+    </ng-template>
 
     <div class="app-dialog__acciones">
       <button type="button" class="btn btn--ghost" [disabled]="enviandoPedido()" (click)="editarPedido()">No, editar</button>
       <button type="button" class="btn btn--primary" [disabled]="enviandoPedido()" (click)="confirmarPedido()">
-        {{ enviandoPedido() ? 'Enviando…' : 'Sí, enviar' }}
+        {{ enviandoPedido() ? 'Enviando…' : (esTakeAway() && pagoObligatorioTakeAway() ? 'Sí, ir a pagar' : 'Sí, enviar') }}
       </button>
     </div>
   </section>
@@ -175,6 +188,10 @@
   <p class="app-dialog__texto">{{ mensajeErrorPedido }}</p>
 
   <div class="app-dialog__acciones">
-    <button type="button" class="btn btn--primary" (click)="cerrarDialogoError()">Entendido</button>
+    <a class="btn btn--primary" routerLink="/takeaway" *ngIf="takeAwayService.activo(); else botonEntendido"
+      (click)="cerrarDialogoError()">Ver mi pedido</a>
+    <ng-template #botonEntendido>
+      <button type="button" class="btn btn--primary" (click)="cerrarDialogoError()">Entendido</button>
+    </ng-template>
   </div>
 </dialog>

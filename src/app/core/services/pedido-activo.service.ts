@@ -4,6 +4,7 @@ import { finalize } from 'rxjs';
 import { ApiConfigService } from './api-config.service';
 import { RealtimeService } from './realtime.service';
 import { TenantContextService } from './tenant-context.service';
+import { SesionMesaService } from './sesion-mesa.service';
 
 export interface PedidoActivoExtra {
   name: string;
@@ -74,6 +75,12 @@ export class PedidoActivoService {
   constructor() {
     this.realtime.on('table_order_updated').subscribe(() => this.refrescar());
     this.realtime.resync$.subscribe(() => this.refrescar());
+    // Terminó la sesión de la mesa (se cobró o se liberó): no se muestra más esa cuenta.
+    inject(SesionMesaService).terminada$.subscribe(() => {
+      this.pedido.set(null);
+      this.pagoRecibido.set(false);
+      this.terminarEspera();
+    });
   }
 
   refrescar(): void {

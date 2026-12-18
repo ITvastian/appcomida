@@ -56,14 +56,15 @@
           </button>
         </ng-template>
         <p class="entrada__estado-llamado" *ngIf="cuentaEnCamino()" role="status">🧾 Te llevamos la cuenta</p>
+        <!-- Pedir la cuenta al mozo para pagar en el salón. El pago online va por "Ver la cuenta y pagar". -->
         <button class="btn btn--tertiary" style="--i: 3" type="button" [class.btn--confirmed]="cuentaSolicitada()"
           [disabled]="solicitandoCuenta() || cuentaSolicitada()"
           [attr.aria-expanded]="mediosPagoVisibles()" aria-controls="medios-pago" (click)="alternarMediosPago()">
-          {{ solicitandoCuenta() ? 'Enviando...' : (cuentaSolicitada() ? (cuenta()?.duplicado ? 'Ya pedimos la cuenta' : 'Cuenta solicitada') : 'Medios de pago') }}
+          {{ solicitandoCuenta() ? 'Enviando...' : (cuentaSolicitada() ? (cuenta()?.duplicado ? 'Ya pedimos la cuenta' : 'Cuenta solicitada') : 'Pedir la cuenta') }}
         </button>
 
         <div *ngIf="mediosPagoVisibles() && !cuentaSolicitada()" id="medios-pago" class="entrada__payment-methods">
-          <p class="payment-tray__title">¿Cómo querés pagar?</p>
+          <p class="payment-tray__title">¿Cómo vas a pagar?</p>
           <div class="payment-tray__grid">
             <button class="pay-chip" type="button" [disabled]="solicitandoCuenta()" (click)="pedirCuenta('Efectivo')">
               <span class="pay-chip__icon" aria-hidden="true">💵</span>
@@ -73,19 +74,21 @@
               <span class="pay-chip__icon" aria-hidden="true">💳</span>
               <span>Tarjeta</span>
             </button>
-            <button class="pay-chip" type="button" *ngIf="mercadoPagoDisponible()" [disabled]="solicitandoCuenta()"
-              (click)="pedirCuenta('Mercado Pago')">
-              <span class="pay-chip__icon" aria-hidden="true">📱</span>
-              <span>Mercado Pago</span>
-            </button>
-            <button class="pay-chip" type="button" *ngIf="transferenciaDisponible()" [disabled]="solicitandoCuenta()"
-              (click)="pedirCuenta('Transferencia')">
-              <span class="pay-chip__icon" aria-hidden="true">🏦</span>
-              <span>Transferencia</span>
-            </button>
           </div>
         </div>
       </div>
+    </div>
+
+    <!-- WiFi del local -->
+    <div class="entrada__wifi rise-in" *ngIf="wifi() as w">
+      <span class="entrada__wifi-icono" aria-hidden="true">📶</span>
+      <div class="entrada__wifi-datos">
+        <strong>WiFi · {{ w.ssid }}</strong>
+        <small *ngIf="w.password; else sinClave">Clave: <span>{{ w.password }}</span></small>
+        <ng-template #sinClave><small>Sin clave</small></ng-template>
+      </div>
+      <button type="button" class="entrada__copiar" *ngIf="w.password" [class.entrada__copiar--ok]="copiado() === 'wifi'"
+        (click)="copiar(w.password, 'wifi')">{{ copiado() === 'wifi' ? '¡Copiada!' : 'Copiar' }}</button>
     </div>
   </section>
 
